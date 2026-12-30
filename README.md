@@ -1,6 +1,8 @@
-# Pirate Radio 起動スクリプトの修正(Pimoroni pHAT BEAT)
+# Pirate Radio 起動スクリプトの修正 (Pimoroni pHAT BEAT)
 
 Raspberry Pi Zero WH と pHAT BEAT で作る Pimoroni の「Pirate Radio」(インターネットラジオ)が、突然鳴らなくなった問題の復旧と、その後に行った起動スクリプトの修正を記録したものです。
+
+This repository documents the troubleshooting and bug fixes for Pimoroni's Pirate Radio (Raspberry Pi Zero WH + pHAT BEAT) on Debian 11 (Bullseye). It resolves startup failures and VLC crashes (`Segmentation fault`) by replacing `su -c` with `runuser` in init scripts, adding Wi-Fi/DNS connection wait logic, and removing the unstable `volnorm` audio filter.
 
 - 復旧編(原因の解析と手順): https://note.com/todopapa/n/n896d5e9e6ac6
 - OLED増設編: https://note.com/todopapa/n/nda2a3ca7b67c
