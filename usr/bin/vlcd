@@ -2,7 +2,8 @@
 # Wi-Fi・DHCP・DNSが使えるまで待つ(最大60秒)
 for i in $(seq 1 60); do
     if getent hosts www.google.com >/dev/null 2>&1; then
-        echo "network ready after ${SECONDS}s"
+        echo "network ready: attempt ${i}, uptime $(cut -d" " -f1 /proc/uptime)s"
+        sleep 3
         break
     fi
     sleep 1
@@ -37,7 +38,7 @@ fi
 --file-logging \
 --logfile /var/run/vlcd/vlcd.log \
 --$volpref \
---audio-filter compressor,volnorm \
+--audio-filter compressor \
 --norm-buff-size 10 \
 --norm-max-level 80.0 \
 --norm-max-level -3 \
