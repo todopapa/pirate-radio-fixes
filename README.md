@@ -113,7 +113,40 @@ Wi-Fi接続直後の不安定なストリーム（16000Hz・モノラルの低�
 sudo cp /usr/bin/vlcd /usr/bin/vlcd.bak
 sudo sed -i 's/compressor,volnorm/compressor/' /usr/bin/vlcd
 sudo sed -i '/network ready:/a \        sleep 3' /usr/bin/vlcd
+
 ```
+### 4. OFFボタンで、シャットダウン中に音が止まらない問題の修正
+
+**症状**: OFFボタンを1回押すと、音とVUメーターのLEDが、約3秒続いて断続することがありました。もう1回押すと止まりました。
+
+**ログで確認したこと**: 症状が出た回に、`pause` コマンドがVLCへ約0.4秒間隔で2回送られていました。
+
+**コードの見立て**: `/usr/bin/phatbeatd` のOFFボタン(`BTN_ONOFF`)の処理は、`pause` を送ってから `sudo shutdown -h now` を実行します。`pause` は押すたびに「一時停止」と「再生」が入れ替わる命令です(再生・一時停止ボタンも同じ命令です)。OFFのイベントが2回処理されると、止めた音が再生に戻ります。
+
+**イベントが2回起きた理由**: 確認できていません。私のOFFボタンは、基板の外に配線した外付けスイッチなので、接点のバタつきなどの可能性がありますが、未確認です。
+
+**修正**: `stop` に変更し、最初のイベント以降を無視します。
+
+```diff
+-        @phatbeat.on(phatbeat.BTN_ONOFF)
+-        def perform_shutdown(pin):
+-            log(vlc.communicate("pause"))
+-            os.system("sudo shutdown -h now")
++        shutdown_started = [False]
++
++        @phatbeat.on(phatbeat.BTN_ONOFF)
++        def perform_shutdown(pin):
++            if shutdown_started[0]:
++                log("OFF button: duplicate event ignored")
++                return
++            shutdown_started[0] = True
++            log("OFF button: shutdown requested")
++            vlc.send("stop")
++            log("OFF button: calling shutdown")
++            os.system("sudo shutdown -h now")
+```
+
+**確認結果**: ON/OFFを約30回繰り返して、OFFは毎回確実に停止しました。修正前は、約2回に1回の頻度で症状が出ていました。1台での確認です。
 
 
 ## 注意
