@@ -94,6 +94,26 @@ systemctl status vlcd --no-pager
 
 確認できたこと: ネットワークがすぐ使える起動、接続まで待ちが発生した起動、どちらでも音が鳴りました。
 
+##追加修正
+### 3. 起動直後のVLCクラッシュ対策（volnormの除外と安定待機）
+
+Wi-Fi接続直後の不安定なストリーム（16000Hz・モノラルの低レートAACや空サンプル受信時）において、音声フィルター `volnorm` が処理エラー（Segmentation fault）を起こし、VLCが起動後数秒で強制終了するケースがありました。
+
+`/usr/bin/vlcd` に対して以下の2点の修正を行っています。
+
+- ネットワーク接続確認（`network ready`）の直後に `sleep 3`（3秒の安定待機）を追加
+- `--audio-filter compressor,volnorm` から `volnorm` を削除し、`--audio-filter compressor` に変更
+
+#### 既存ファイルにコマンドで修正だけを適用する場合
+プレイリストや音量設定などを個別にカスタマイズしており、ファイルを丸ごと上書きしたくない場合は、以下のコマンドで該当箇所だけを安全に書き換えられます。
+
+```bash
+sudo cp /usr/bin/vlcd /usr/bin/vlcd.bak
+sudo sed -i 's/compressor,volnorm/compressor/' /usr/bin/vlcd
+sudo sed -i '/network ready:/a \        sleep 3' /usr/bin/vlcd
+```
+
+
 ## 注意
 
 - VLCのリモート操作(ポート9294はパスワードなし、ポート8080はパスワード `raspberry`)が、すべてのネットワークに向けて開いています。家庭内LANでの利用を前提としてください。
