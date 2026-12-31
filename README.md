@@ -148,6 +148,43 @@ sudo sed -i '/network ready:/a \        sleep 3' /usr/bin/vlcd
 
 **確認結果**: ON/OFFを約30回繰り返して、OFFは毎回確実に停止しました。修正前は、約2回に1回の頻度で症状が出ていました。1台での確認です。
 
+**適用の注意**: `usr/bin/phatbeatd` を、そのままコピーすると、自分で変更した部分が消えます。変更している場合は、上の差分の部分だけを、手で入れてください。
+
+## 修正の一覧
+
+| # | 対象 | 内容 | 確認の状況 |
+|---|---|---|---|
+| 1 | `/etc/init.d/vlcd`、`/etc/init.d/phatbeatd` | `su -c` を `runuser` に変更 | 確認済み(起動時の不具合が解消) |
+| 2 | `/usr/bin/vlcd` | 固定の待ちをやめ、ネットワークがつながるまで待つ | 確認済み(待ちが発生した起動でも動作) |
+| 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 再起動を繰り返して、VLCが消えなくなった。原因は推測で、2つの変更の切り分けは未実施 |
+| 4 | `/usr/bin/phatbeatd` | OFFボタンで `pause` ではなく `stop` を送り、2回目以降のイベントを無視する | 約30回で再発なし。イベントが重複した理由は未確認 |
+
+## クイックスタート(推奨)
+
+自分で設定を変えている場合でも、必要な箇所だけを、その場で書き換えるスクリプトです。何回実行しても、同じ修正を重ねて入れることはありません。
+
+```
+git clone https://github.com/todopapa/pirate-radio-fixes.git
+cd pirate-radio-fixes
+python3 apply_fixes.py --check     # 変更される内容を表示します(何も書き換えません)
+sudo python3 apply_fixes.py        # 適用します
+sudo reboot
+```
+
+- 書き換える前に、文法を確認します。失敗したファイルは、そのままにします。
+- 元のファイルは、`.orig` として、1回だけ保存します。
+- 見つからなかった箇所は、`NOT FOUND` と表示して、触りません。その場合は、下の「各項目の説明」を見て、手で直してください。
+
+## 元に戻す
+
+```
+sudo cp /usr/bin/vlcd.orig /usr/bin/vlcd
+sudo cp /usr/bin/phatbeatd.orig /usr/bin/phatbeatd
+sudo cp /etc/init.d/vlcd.orig /etc/init.d/vlcd
+sudo cp /etc/init.d/phatbeatd.orig /etc/init.d/phatbeatd
+sudo systemctl daemon-reload
+sudo reboot
+```
 
 ## 注意
 
