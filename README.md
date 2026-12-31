@@ -20,7 +20,7 @@ This repository documents the troubleshooting and bug fixes for Pimoroni's Pirat
 |---|---|---|---|
 | 1 | `/etc/init.d/vlcd`、`/etc/init.d/phatbeatd` | `su -c` を `runuser` に変更 | 確認済み(起動時の不具合が解消) |
 | 2 | `/usr/bin/vlcd` | 固定の待ちをやめ、ネットワークがつながるまで待つ | 確認済み(待ちが発生した起動でも動作) |
-| 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 再起動を繰り返して、VLCが消えなくなった。原因は推測で、2つの変更の切り分けは未実施 |
+| 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 切り分けとして試したが、その後もまれに再発あり。根本原因は未特定（2つの変更の切り分けは未実施） |
 | 4 | `/usr/bin/phatbeatd` | OFFボタンで `pause` ではなく `stop` を送り、2回目以降のイベントを無視する | 約30回で再発なし。イベントが重複した理由は未確認 |
 
 ## クイックスタート(推奨)
@@ -55,6 +55,7 @@ sudo reboot
 ラズパイ上の配置と同じ構成で、修正後のファイルを入れています。
 
 ```
+apply_fixes.py            既存の環境へ上記の修正を一括適用するスクリプト
 usr/bin/vlcd              VLC本体の起動スクリプト(ネットワーク待ちを追加)
 etc/init.d/vlcd           VLCの起動ラッパ(runuser を使用)
 etc/init.d/phatbeatd      ボタン制御デーモンの起動ラッパ(runuser を使用)
@@ -137,7 +138,7 @@ systemctl status vlcd --no-pager
 
 Wi-Fi接続直後の不安定なストリーム（16000Hz・モノラルの低レートAAC受信時）において、VLCが起動後数秒で強制終了するケースがありました。
 
-当初の切り分けとして、 /usr/bin/vlcd` に対して以下の2点の修正を行いました。
+当初の切り分けとして、 `/usr/bin/vlcd` に対して以下の2点の修正を行いました。
 
 - ネットワーク接続確認（`network ready`）の直後に `sleep 3`（3秒の安定待機）を追加
 - `--audio-filter compressor,volnorm` から `volnorm` を削除し、`--audio-filter compressor` に変更
