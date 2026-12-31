@@ -14,6 +14,42 @@ This repository documents the troubleshooting and bug fixes for Pimoroni's Pirat
 
 他の環境での動作は確認していません。
 
+## 修正の一覧
+
+| # | 対象 | 内容 | 確認の状況 |
+|---|---|---|---|
+| 1 | `/etc/init.d/vlcd`、`/etc/init.d/phatbeatd` | `su -c` を `runuser` に変更 | 確認済み(起動時の不具合が解消) |
+| 2 | `/usr/bin/vlcd` | 固定の待ちをやめ、ネットワークがつながるまで待つ | 確認済み(待ちが発生した起動でも動作) |
+| 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 再起動を繰り返して、VLCが消えなくなった。原因は推測で、2つの変更の切り分けは未実施 |
+| 4 | `/usr/bin/phatbeatd` | OFFボタンで `pause` ではなく `stop` を送り、2回目以降のイベントを無視する | 約30回で再発なし。イベントが重複した理由は未確認 |
+
+## クイックスタート(推奨)
+
+自分で設定を変えている場合でも、必要な箇所だけを、その場で書き換えるスクリプトです。何回実行しても、同じ修正を重ねて入れることはありません。
+
+```
+git clone https://github.com/todopapa/pirate-radio-fixes.git
+cd pirate-radio-fixes
+python3 apply_fixes.py --check     # 変更される内容を表示します(何も書き換えません)
+sudo python3 apply_fixes.py        # 適用します
+sudo reboot
+```
+
+- 書き換える前に、文法を確認します。失敗したファイルは、そのままにします。
+- 元のファイルは、`.orig` として、1回だけ保存します。
+- 見つからなかった箇所は、`NOT FOUND` と表示して、触りません。その場合は、下の「各項目の説明」を見て、手で直してください。
+
+## 元に戻す
+
+```
+sudo cp /usr/bin/vlcd.orig /usr/bin/vlcd
+sudo cp /usr/bin/phatbeatd.orig /usr/bin/phatbeatd
+sudo cp /etc/init.d/vlcd.orig /etc/init.d/vlcd
+sudo cp /etc/init.d/phatbeatd.orig /etc/init.d/phatbeatd
+sudo systemctl daemon-reload
+sudo reboot
+```
+
 ## このリポジトリの内容
 
 ラズパイ上の配置と同じ構成で、修正後のファイルを入れています。
@@ -97,14 +133,16 @@ systemctl status vlcd --no-pager
 確認できたこと: ネットワークがすぐ使える起動、接続まで待ちが発生した起動、どちらでも音が鳴りました。
 
 ## 追加修正
-### 3. 起動直後のVLCクラッシュ対策（volnormの除外と安定待機）
+### 3. 起動直後のVLC突然終了対策（試した変更と現状）
 
-Wi-Fi接続直後の不安定なストリーム（16000Hz・モノラルの低レートAACや空サンプル受信時）において、音声フィルター `volnorm` が処理エラー（Segmentation fault）を起こし、VLCが起動後数秒で強制終了するケースがありました。
+Wi-Fi接続直後の不安定なストリーム（16000Hz・モノラルの低レートAAC受信時）において、VLCが起動後数秒で強制終了するケースがありました。
 
-`/usr/bin/vlcd` に対して以下の2点の修正を行っています。
+当初の切り分けとして、 /usr/bin/vlcd` に対して以下の2点の修正を行いました。
 
 - ネットワーク接続確認（`network ready`）の直後に `sleep 3`（3秒の安定待機）を追加
 - `--audio-filter compressor,volnorm` から `volnorm` を削除し、`--audio-filter compressor` に変更
+
+※その後もまれに再発することが確認されており、根本原因の特定には至っていません。プレイリスト（`~/.config/vlc/playlist.m3u`）の1番目の局を標準的なMP3ストリームに変更するか、プロセス終了時に `vlcd` を自動再起動する監視設定を入れるのが実用的な回避策になりそうです。
 
 #### 既存ファイルにコマンドで修正だけを適用する場合
 プレイリストや音量設定などを個別にカスタマイズしており、ファイルを丸ごと上書きしたくない場合は、以下のコマンドで該当箇所だけを安全に書き換えられます。
@@ -149,42 +187,6 @@ sudo sed -i '/network ready:/a \        sleep 3' /usr/bin/vlcd
 **確認結果**: ON/OFFを約30回繰り返して、OFFは毎回確実に停止しました。修正前は、約2回に1回の頻度で症状が出ていました。1台での確認です。
 
 **適用の注意**: `usr/bin/phatbeatd` を、そのままコピーすると、自分で変更した部分が消えます。変更している場合は、上の差分の部分だけを、手で入れてください。
-
-## 修正の一覧
-
-| # | 対象 | 内容 | 確認の状況 |
-|---|---|---|---|
-| 1 | `/etc/init.d/vlcd`、`/etc/init.d/phatbeatd` | `su -c` を `runuser` に変更 | 確認済み(起動時の不具合が解消) |
-| 2 | `/usr/bin/vlcd` | 固定の待ちをやめ、ネットワークがつながるまで待つ | 確認済み(待ちが発生した起動でも動作) |
-| 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 再起動を繰り返して、VLCが消えなくなった。原因は推測で、2つの変更の切り分けは未実施 |
-| 4 | `/usr/bin/phatbeatd` | OFFボタンで `pause` ではなく `stop` を送り、2回目以降のイベントを無視する | 約30回で再発なし。イベントが重複した理由は未確認 |
-
-## クイックスタート(推奨)
-
-自分で設定を変えている場合でも、必要な箇所だけを、その場で書き換えるスクリプトです。何回実行しても、同じ修正を重ねて入れることはありません。
-
-```
-git clone https://github.com/todopapa/pirate-radio-fixes.git
-cd pirate-radio-fixes
-python3 apply_fixes.py --check     # 変更される内容を表示します(何も書き換えません)
-sudo python3 apply_fixes.py        # 適用します
-sudo reboot
-```
-
-- 書き換える前に、文法を確認します。失敗したファイルは、そのままにします。
-- 元のファイルは、`.orig` として、1回だけ保存します。
-- 見つからなかった箇所は、`NOT FOUND` と表示して、触りません。その場合は、下の「各項目の説明」を見て、手で直してください。
-
-## 元に戻す
-
-```
-sudo cp /usr/bin/vlcd.orig /usr/bin/vlcd
-sudo cp /usr/bin/phatbeatd.orig /usr/bin/phatbeatd
-sudo cp /etc/init.d/vlcd.orig /etc/init.d/vlcd
-sudo cp /etc/init.d/phatbeatd.orig /etc/init.d/phatbeatd
-sudo systemctl daemon-reload
-sudo reboot
-```
 
 ## 注意
 
