@@ -1,0 +1,11 @@
+[Unit]
+Description=Restart VLC daemon if it disappears
+After=vlcd.service phatbeatd.service
+
+[Service]
+ExecStart=/usr/local/bin/vlcwatchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
