@@ -22,6 +22,7 @@ This repository documents the troubleshooting and bug fixes for Pimoroni's Pirat
 | 2 | `/usr/bin/vlcd` | 固定の待ちをやめ、ネットワークがつながるまで待つ | 確認済み(待ちが発生した起動でも動作) |
 | 3 | `/usr/bin/vlcd` | `volnorm` を外し、待ちのあとに `sleep 3` を足す | 切り分けとして試したが、その後もまれに再発あり。根本原因は未特定（2つの変更の切り分けは未実施） |
 | 4 | `/usr/bin/phatbeatd` | OFFボタンで `pause` ではなく `stop` を送り、2回目以降のイベントを無視する | 約30回で再発なし。イベントが重複した理由は未確認 |
+| 5 | 見張り役(任意) | VLCが消えたら、`vlcd` と `phatbeatd` を起動し直す | `pkill` での起動し直しを確認。原因は未解決 |
 
 ## クイックスタート(推奨)
 
@@ -188,6 +189,64 @@ sudo sed -i '/network ready:/a \        sleep 3' /usr/bin/vlcd
 **確認結果**: ON/OFFを約30回繰り返して、OFFは毎回確実に停止しました。修正前は、約2回に1回の頻度で症状が出ていました。1台での確認です。
 
 **適用の注意**: `usr/bin/phatbeatd` を、そのままコピーすると、自分で変更した部分が消えます。変更している場合は、上の差分の部分だけを、手で入れてください。
+
+## 【任意】VLCが消えたら自動で起動し直す(見張り役)
+
+**背景**: 私の環境では、起動の約8秒後にVLCが消えて、音が出ないまま止まることが、時々あります(再起動すると直ります)。**原因は、まだ分かっていません。**`volnorm` を外したあとも、発生しています。そこで、VLCが消えたら、自動で起動し直す、小さなサービスを作りました。**症状を自動で回復するもので、原因を直すものではありません。**
+
+**仕組み**
+
+- 3秒おきにVLCの有無を調べ、いなければ、念のため、もう一度確認します。
+- それでもいなければ、消える直前のVLCのログを、ジャーナルに残してから、`vlcd` と `phatbeatd` を起動し直します。`phatbeatd`(ボタンを読むプログラム)は、新しいVLCに、つなぎ直す必要があるためです。
+- 10分間に5回起動し直しても直らなければ、無限に繰り返さず、しばらく待ちます。
+- 時間の計算には、起動からの経過時間(`/proc/uptime`)を使います。時計が飛んでも、影響を受けません。
+- シャットダウンのときは、見張り役が、VLCより先に止まる順序にしてあります。
+
+**インストール**(クローンしたフォルダの中で)
+
+```
+sudo install -m 755 usr/local/bin/vlcwatchdog.sh /usr/local/bin/vlcwatchdog.sh
+sudo install -m 644 etc/systemd/system/vlcwatchdog.service /etc/systemd/system/vlcwatchdog.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now vlcwatchdog.service
+systemctl status vlcwatchdog --no-pager
+```
+
+`active (running)` と出れば、動き始めています。
+
+**テスト**
+
+```
+sudo pkill -x vlc
+```
+
+数十秒で、VLCが起動し直されて、音が鳴り始めます。そのあと、記録を確認します。
+
+```
+journalctl -u vlcwatchdog -b --no-pager
+```
+
+`vlc is gone` の行と、消える直前のログ(`last vlc log:`)が出ていれば、成功です。
+
+**ログの読み方(目安)**: ログの最後が `lua error: ... Interrupted.` と `-- logger module stopped --` なら、VLCが順序立てて終了した形です(`pkill` や、シャットダウンで、こうなります)。この2行がなく、途中で切れている場合は、VLCが急に死んだ可能性があります。
+
+**確認の状況**
+
+- `sudo pkill -x vlc` で、VLCが起動し直されることは、確認済みです(1台)。
+- シャットダウンのときに、誤って起動し直さないことは、(確認後に書きます)。
+
+**注意**
+
+- 自分でVLCを止めたいとき(保守など)は、先に、見張り役を止めてください。止めないと、すぐ起動し直されます。`sudo systemctl stop vlcwatchdog`(終わったら `start` で戻します)。
+- VLCが固まって、プロセスは残っているだけの状態は、検知できません。
+
+**削除**
+
+```
+sudo systemctl disable --now vlcwatchdog.service
+sudo rm /etc/systemd/system/vlcwatchdog.service /usr/local/bin/vlcwatchdog.sh
+sudo systemctl daemon-reload
+```
 
 ## 注意
 
