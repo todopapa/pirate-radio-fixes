@@ -56,10 +56,13 @@ sudo reboot
 ラズパイ上の配置と同じ構成で、修正後のファイルを入れています。
 
 ```
-apply_fixes.py            既存の環境へ上記の修正を一括適用するスクリプト
-usr/bin/vlcd              VLC本体の起動スクリプト(ネットワーク待ちを追加)
-etc/init.d/vlcd           VLCの起動ラッパ(runuser を使用)
-etc/init.d/phatbeatd      ボタン制御デーモンの起動ラッパ(runuser を使用)
+apply_fixes.py                         既存の環境へ上記の修正を一括適用するスクリプト
+usr/bin/vlcd                           VLC本体の起動スクリプト(ネットワーク待ちを追加)
+usr/bin/phatbeatd                      ボタン制御デーモン本体(OFFボタン二重押し対策済み)
+usr/local/bin/vlcwatchdog.sh           見張り役スクリプト(任意)
+etc/init.d/vlcd                        VLCの起動ラッパ(runuser を使用)
+etc/init.d/phatbeatd                   ボタン制御デーモンの起動ラッパ(runuser を使用)
+etc/systemd/system/vlcwatchdog.service 見張り役サービス定義(任意)
 ```
 
 ## 修正の内容
